@@ -14,6 +14,10 @@ var cfg config.Config
 var rootCmd = &cobra.Command{
 	Use:   "vmt",
 	Short: "Voice Memos transcription tool",
+	// `vmt --version` prints "vmt version <semver>"; the Raycast extension reads
+	// it to refuse a vmt older than it supports. Cobra answers it before
+	// PersistentPreRunE, so a broken config does not hide the version.
+	Version: version,
 	// A command that fails at runtime is not a usage mistake, and burying the
 	// error under a flag listing is how a Raycast panel ends up showing help
 	// text instead of what went wrong.
@@ -36,6 +40,7 @@ func Execute() {
 }
 
 func init() {
+	rootCmd.SetVersionTemplate("vmt version {{.Version}}\n")
 	rootCmd.PersistentFlags().StringVar(&cfgPath, "config", config.DefaultPath(), "config file path")
 	rootCmd.AddCommand(listCmd, transcribeCmd, previewCmd, configCmd, alfredCmd, watchCmd, tuiCmd)
 }

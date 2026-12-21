@@ -8,6 +8,9 @@ builds:
   - id: vmt
     main: ./cmd/vmt
     binary: vmt
+    # `vmt --version` reports the tag; the Raycast extension gates on it.
+    ldflags:
+      - -s -w -X github.com/matsubo/voice-memo-stt/internal/cli.version={{.Version}}
     env:
       - CGO_ENABLED=0
     goos:

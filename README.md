@@ -209,6 +209,7 @@ vmt tui                        # interactive TUI
 vmt watch                      # foreground watch + auto-transcribe
 vmt watch --install            # register launchd agent (auto-start on login)
 vmt watch --uninstall          # remove launchd agent
+vmt --version                  # "vmt version <semver>"; development builds say "dev"
 ```
 
 ### TUI keys
@@ -381,12 +382,19 @@ declared in [`internal/listing`](internal/listing/listing.go): each recording
 carries its status (transcribed or pending), character count, and absolute paths to every
 written format.
 
+Before its first vmt command in a session, the extension refuses a vmt older
+than 0.6.0 (see [`version.ts`](raycast-extension/src/version.ts)). It reads
+`vmt --version` (`vmt version <semver>`, set from the release tag by
+`.goreleaser.yml`); a vmt that predates `--version`, or a development build,
+passes only if `vmt transcribe --help` lists `--overwrite`, the flag 0.6.0
+added.
+
 `raycast-extension/` is published as-is to raycast/extensions, where its README
 is the Store page, so it holds only what Store users run. Its tests live in
 `raycast-extension-tests/`:
 
 ```bash
-bun test raycast-extension-tests   # pure logic: output selection, error mapping (repo root)
+bun test raycast-extension-tests   # pure logic: output selection, error mapping, version gate (repo root)
 cd raycast-extension
 npm run build      # ray build: type-checks and bundles
 npm run lint       # ray lint

@@ -3,7 +3,7 @@ package tui
 import (
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/matsubo/voice-memo-stt/internal/voicememos"
 )
 
@@ -19,10 +19,8 @@ func newConfirmModel(r voicememos.Recording, cost float64, overwrite bool) confi
 	return confirmModel{recording: r, cost: cost, overwrite: overwrite}
 }
 
-func (m confirmModel) Init() tea.Cmd { return nil }
-
-func (m confirmModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if key, ok := msg.(tea.KeyMsg); ok {
+func (m confirmModel) Update(msg tea.Msg) (confirmModel, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
 		switch key.String() {
 		case "y", "Y":
 			rec := m.recording

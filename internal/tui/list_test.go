@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/matsubo/voice-memo-stt/internal/voicememos"
 )
 
@@ -217,7 +217,7 @@ func TestListTick_AnimatesOnlyRunningRows(t *testing.T) {
 	before := m.table.Rows()
 
 	updated, _ := m.Update(m.spinnerTick()())
-	after := updated.(listModel).table.Rows()
+	after := updated.table.Rows()
 
 	const statusCol, charsCol = 0, 4
 	for i := range 2 {
@@ -251,7 +251,7 @@ func TestListUpdate_PreviewOnlyWhenTranscribed(t *testing.T) {
 
 	// Transcribed row: p opens the preview.
 	m.table.SetCursor(0)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	if cmd == nil {
 		t.Fatal("p on a transcribed recording should navigate")
 	}
@@ -261,7 +261,7 @@ func TestListUpdate_PreviewOnlyWhenTranscribed(t *testing.T) {
 
 	// Untranscribed row: p does nothing at all.
 	m.table.SetCursor(1)
-	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}})
+	_, cmd = m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	if cmd != nil {
 		t.Errorf("p on an untranscribed recording must be a no-op, got %T", cmd())
 	}

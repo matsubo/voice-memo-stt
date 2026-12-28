@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/matsubo/voice-memo-stt/internal/config"
 )
 
@@ -82,7 +82,7 @@ func (m *previewModel) setSize(width, height int) {
 	if viewportHeight < 1 {
 		viewportHeight = 1
 	}
-	m.viewport = viewport.New(width, viewportHeight)
+	m.viewport = viewport.New(viewport.WithWidth(width), viewport.WithHeight(viewportHeight))
 	m.viewport.SetContent(m.content)
 }
 
@@ -173,9 +173,7 @@ func noticeExpiredCmd() tea.Cmd {
 	return tea.Tick(noticeDuration, func(time.Time) tea.Msg { return noticeExpiredMsg{} })
 }
 
-func (m previewModel) Init() tea.Cmd { return nil }
-
-func (m previewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m previewModel) Update(msg tea.Msg) (previewModel, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.setSize(msg.Width, msg.Height)
@@ -189,7 +187,7 @@ func (m previewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.notice = ""
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "right":
 			m.switchFormat(1)

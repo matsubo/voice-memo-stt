@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 	"github.com/matsubo/voice-memo-stt/internal/config"
 	"github.com/matsubo/voice-memo-stt/internal/engine"
 	"github.com/matsubo/voice-memo-stt/internal/engine/catalog"
@@ -51,8 +51,7 @@ type model struct {
 // settings screen persists changes.
 func Run(cfg config.Config, cfgPath string) error {
 	m := model{cfg: cfg, cfgPath: cfgPath}
-	p := tea.NewProgram(m, tea.WithAltScreen())
-	_, err := p.Run()
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 
@@ -162,13 +161,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// The running-job spinner must keep animating on whichever screen the user
 	// wandered off to, so its ticks bypass the per-screen dispatch below.
 	if _, ok := msg.(spinner.TickMsg); ok {
-		updated, cmd := m.list.Update(msg)
-		m.list = updated.(listModel)
+		var cmd tea.Cmd
+		m.list, cmd = m.list.Update(msg)
 		return m, cmd
 	}
 
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		// Quit confirm: 'y' exits, 'n'/'esc' returns to previous screen.
 		if m.screen == screenQuitConfirm {
 			switch msg.String() {
@@ -311,25 +310,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	var cmd tea.Cmd
 	switch m.screen {
 	case screenList:
-		updated, cmd := m.list.Update(msg)
-		m.list = updated.(listModel)
-		return m, cmd
+		m.list, cmd = m.list.Update(msg)
 	case screenConfirm:
-		updated, cmd := m.confirm.Update(msg)
-		m.confirm = updated.(confirmModel)
-		return m, cmd
+		m.confirm, cmd = m.confirm.Update(msg)
 	case screenPreview:
-		updated, cmd := m.preview.Update(msg)
-		m.preview = updated.(previewModel)
-		return m, cmd
+		m.preview, cmd = m.preview.Update(msg)
 	case screenSettings:
-		updated, cmd := m.settings.Update(msg)
-		m.settings = updated.(settingsModel)
-		return m, cmd
+		m.settings, cmd = m.settings.Update(msg)
 	}
-	return m, nil
+	return m, cmd
 }
 
 // quitConfirmView warns about work that would be lost, since transcriptions now
@@ -345,7 +337,14 @@ func (m model) quitConfirmView() string {
 	return "Quit vmt?\n\n[y] yes  [n/esc] cancel"
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	return v
+}
+
+// render draws the active screen.
+func (m model) render() string {
 	if m.loadError != nil {
 		return "Failed to load recordings: " + m.loadError.Error() + "\n\nPress q to quit."
 	}

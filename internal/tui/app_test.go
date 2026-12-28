@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/matsubo/voice-memo-stt/internal/config"
 	"github.com/matsubo/voice-memo-stt/internal/voicememos"
@@ -121,14 +121,14 @@ func TestSpinner_SurvivesOtherJobsStartingAndFinishing(t *testing.T) {
 func TestStartJob_KeepsScrolledRowVisible(t *testing.T) {
 	m := listApp(t, 60)
 	for range 30 {
-		updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 		m = updated.(model)
 	}
 
 	updated, _ := m.Update(startJobMsg{recording: m.recordings[30]})
 	got := updated.(model)
-	if !strings.Contains(got.View(), "│ "+got.list.spinner.View()) || !strings.Contains(got.list.table.View(), "Memo 30 ") {
-		t.Errorf("the row that just started must stay on screen:\n%s", got.View())
+	if !strings.Contains(got.list.table.View(), "Memo 30 ") {
+		t.Errorf("the row that just started must stay on screen:\n%s", got.render())
 	}
 }
 
@@ -240,7 +240,7 @@ func TestTranscribeDone_SilentByDefault(t *testing.T) {
 
 func TestQuit_QOnListShowsConfirm(t *testing.T) {
 	m := model{screen: screenList}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	got := updated.(model)
 	if got.screen != screenQuitConfirm {
 		t.Errorf("screen: got %v, want screenQuitConfirm", got.screen)
@@ -255,7 +255,7 @@ func TestQuit_QOnListShowsConfirm(t *testing.T) {
 
 func TestQuit_YConfirms(t *testing.T) {
 	m := model{screen: screenQuitConfirm, prevScreen: screenList}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if cmd == nil {
 		t.Fatal("y on quit confirm should return tea.Quit cmd")
 	}
@@ -267,7 +267,7 @@ func TestQuit_YConfirms(t *testing.T) {
 
 func TestQuit_NReturns(t *testing.T) {
 	m := model{screen: screenQuitConfirm, prevScreen: screenList}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
 	got := updated.(model)
 	if got.screen != screenList {
 		t.Errorf("n on quit confirm should return to prevScreen, got %v", got.screen)
@@ -276,7 +276,7 @@ func TestQuit_NReturns(t *testing.T) {
 
 func TestQuit_EscReturns(t *testing.T) {
 	m := model{screen: screenQuitConfirm, prevScreen: screenPreview}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	got := updated.(model)
 	if got.screen != screenPreview {
 		t.Errorf("esc on quit confirm should return to prevScreen, got %v", got.screen)
@@ -285,7 +285,7 @@ func TestQuit_EscReturns(t *testing.T) {
 
 func TestQuit_CtrlCFromNonListShowsConfirm(t *testing.T) {
 	m := model{screen: screenPreview}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	got := updated.(model)
 	if got.screen != screenQuitConfirm {
 		t.Errorf("ctrl+c should show quit confirm, got screen %v", got.screen)

@@ -5,7 +5,7 @@ import (
 	"io"
 	"os"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // bell is the ASCII BEL character. The terminal turns it into whatever alert

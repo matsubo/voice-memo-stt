@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"github.com/matsubo/voice-memo-stt/internal/config"
 	"github.com/matsubo/voice-memo-stt/internal/engine/catalog"
 	"github.com/matsubo/voice-memo-stt/internal/formatter"
@@ -82,22 +82,20 @@ func newSettingsModel(cfg config.Config) settingsModel {
 	return settingsModel{cfg: cfg, rows: rows, input: textinput.New()}
 }
 
-func (m settingsModel) Init() tea.Cmd { return nil }
-
 // changed announces the edited config so the app can persist it.
 func (m settingsModel) changed() tea.Cmd {
 	cfg := m.cfg
 	return func() tea.Msg { return configChangedMsg{cfg: cfg} }
 }
 
-func (m settingsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	key, ok := msg.(tea.KeyMsg)
-	if !ok {
-		return m, nil
+func (m settingsModel) Update(msg tea.Msg) (settingsModel, tea.Cmd) {
+	if m.editing {
+		return m.updateEditing(msg)
 	}
 
-	if m.editing {
-		return m.updateEditing(key)
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return m, nil
 	}
 
 	switch key.String() {
@@ -119,11 +117,11 @@ func (m settingsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // editRow applies a key to the focused row according to its kind.
-func (m settingsModel) editRow(row settingsRow, key tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m settingsModel) editRow(row settingsRow, key tea.KeyPressMsg) (settingsModel, tea.Cmd) {
 	switch row.kind {
 	case rowChoice:
 		switch key.String() {
-		case "left", "right", "enter", " ":
+		case "left", "right", "enter", "space":
 			if len(row.options) == 0 { // unknown engine: nothing to choose from
 				return m, nil
 			}
@@ -132,19 +130,19 @@ func (m settingsModel) editRow(row settingsRow, key tea.KeyMsg) (tea.Model, tea.
 		}
 	case rowLang:
 		switch key.String() {
-		case "left", "right", "enter", " ":
+		case "left", "right", "enter", "space":
 			m.cfg.LanguageCode = cycle(languageCycle(m.cfg.LanguageCode), m.cfg.LanguageCode, dir(key))
 			return m, m.changed()
 		}
 	case rowBool:
 		switch key.String() {
-		case "left", "right", "enter", " ":
+		case "left", "right", "enter", "space":
 			m.cfg = toggleBool(m.cfg, row.label)
 			return m, m.changed()
 		}
 	case rowFormat:
 		switch key.String() {
-		case "enter", " ":
+		case "enter", "space":
 			m.cfg.OutputFormats = toggleFormat(m.cfg.OutputFormats, row.format)
 			return m, m.changed()
 		}
@@ -161,18 +159,22 @@ func (m settingsModel) editRow(row settingsRow, key tea.KeyMsg) (tea.Model, tea.
 	return m, nil
 }
 
-func (m settingsModel) updateEditing(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch key.String() {
-	case "enter":
-		m.commit(m.rows[m.cursor], m.input.Value())
-		m.editing = false
-		return m, m.changed()
-	case "esc":
-		m.editing = false
-		return m, nil
+// updateEditing passes everything but enter and esc to the text input: a paste,
+// the usual way to enter an API key, is not a key press.
+func (m settingsModel) updateEditing(msg tea.Msg) (settingsModel, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		switch key.String() {
+		case "enter":
+			m.commit(m.rows[m.cursor], m.input.Value())
+			m.editing = false
+			return m, m.changed()
+		case "esc":
+			m.editing = false
+			return m, nil
+		}
 	}
 	var cmd tea.Cmd
-	m.input, cmd = m.input.Update(key)
+	m.input, cmd = m.input.Update(msg)
 	return m, cmd
 }
 
@@ -299,7 +301,7 @@ func currentModel(cfg config.Config) string {
 }
 
 // dir maps a key to a cycle direction; unknown keys advance forward.
-func dir(key tea.KeyMsg) int {
+func dir(key tea.KeyPressMsg) int {
 	if key.String() == "left" {
 		return -1
 	}

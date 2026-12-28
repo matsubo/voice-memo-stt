@@ -286,10 +286,10 @@ ElevenLabs models (pick one in settings with `←/→`, or
 
 Prices are ElevenLabs' self-serve batch list prices as of 2026-11-17
 ([changelog](https://elevenlabs.io/docs/changelog/2026/11/17)); the cost shown
-before a transcription is an estimate, not the bill. `scribe_v1` was removed by
-ElevenLabs on 2026-07-09, so a config that still names it is rejected with the
-list of available models. Realtime models are not offered because vmt uploads
-whole recordings.
+before a transcription is an estimate, not the bill. `scribe_v1` is retired
+([ElevenLabs answers it with `scribe_v3`](https://elevenlabs.io/docs/changelog/2026/11/30)),
+so a config that still names it is rejected with the list of available models.
+Realtime models are not offered because vmt uploads whole recordings.
 
 ## Output formats
 

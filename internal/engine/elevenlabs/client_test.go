@@ -3,9 +3,11 @@ package elevenlabs_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/matsubo/voice-memo-stt/internal/engine"
@@ -15,9 +17,11 @@ import (
 func fakeAPIResponse() map[string]interface{} {
 	return map[string]interface{}{
 		"words": []map[string]interface{}{
-			{"speaker_id": "speaker_0", "text": "Hello", "start": 15.0},
-			{"speaker_id": "speaker_0", "text": "world", "start": 15.5},
-			{"speaker_id": "speaker_1", "text": "Hi", "start": 83.0},
+			{"type": "word", "speaker_id": "speaker_0", "text": "Hello", "start": 15.0},
+			{"type": "spacing", "speaker_id": "speaker_0", "text": " ", "start": 15.4},
+			{"type": "word", "speaker_id": "speaker_0", "text": "world", "start": 15.5},
+			{"type": "spacing", "speaker_id": "speaker_1", "text": " ", "start": 82.9},
+			{"type": "word", "speaker_id": "speaker_1", "text": "Hi", "start": 83.0},
 		},
 	}
 }
@@ -69,6 +73,45 @@ func TestTranscribe_Diarize(t *testing.T) {
 	}
 	if result.Segments[1].Time != "01:23" {
 		t.Errorf("segment 1 time: got %q", result.Segments[1].Time)
+	}
+}
+
+// Spaces come from the API's spacing entries only: Japanese has none, and a
+// spacing entry may carry no speaker.
+func TestTranscribe_JoinsWordsWithoutAddingSpaces(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"words":[
+			{"type":"word","speaker_id":"speaker_0","text":"今日","start":0},
+			{"type":"word","speaker_id":"speaker_0","text":"は","start":0.4},
+			{"type":"word","speaker_id":"speaker_0","text":"Go","start":0.6},
+			{"type":"spacing","speaker_id":null,"text":" ","start":0.8},
+			{"type":"word","speaker_id":"speaker_0","text":"1.27","start":0.9},
+			{"type":"audio_event","speaker_id":"speaker_0","text":"(笑い声)","start":1.5},
+			{"type":"word","speaker_id":"speaker_1","text":"はい","start":2}
+		]}`)
+	}))
+	defer srv.Close()
+
+	client := elevenlabs.New("test-key", elevenlabs.Models[0], elevenlabs.WithBaseURL(srv.URL))
+	for _, tt := range []struct {
+		diarize bool
+		want    []string
+	}{
+		{true, []string{"今日はGo 1.27(笑い声)", "はい"}},
+		{false, []string{"今日はGo 1.27(笑い声)はい"}},
+	} {
+		result, err := client.Transcribe(context.Background(), writeTempAudio(t), engine.TranscribeOptions{Diarize: tt.diarize})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, s := range result.Segments {
+			got = append(got, s.Text)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("diarize=%v: got %q, want %q", tt.diarize, got, tt.want)
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,6 +74,61 @@ func TestStartJob_SecondJobRunsAlongsideTheFirst(t *testing.T) {
 
 	if len(got.running) != 2 {
 		t.Errorf("running jobs: got %d, want 2 — jobs must not block each other", len(got.running))
+	}
+}
+
+// listApp returns an app on the list screen with n untranscribed recordings.
+func listApp(t *testing.T, n int) model {
+	t.Helper()
+	m := withKey(model{cfg: config.Defaults()})
+	m.cfg.OutputDir = t.TempDir()
+	recs := make([]voicememos.Recording, n)
+	for i := range recs {
+		recs[i] = voicememos.Recording{Path: fmt.Sprintf("%d.m4a", i), Title: fmt.Sprintf("Memo %d", i)}
+	}
+	updated, _ := m.Update(recordingsLoadedMsg{recordings: recs})
+	return updated.(model)
+}
+
+func TestSpinner_SurvivesOtherJobsStartingAndFinishing(t *testing.T) {
+	m := listApp(t, 2)
+	step := func(msg tea.Msg) tea.Cmd {
+		updated, cmd := m.Update(msg)
+		m = updated.(model)
+		return cmd
+	}
+
+	step(startJobMsg{recording: m.recordings[0]})
+	next := step(m.list.spinnerTick()())
+
+	// Each event arrives while a tick is pending; that tick must still advance
+	// the animation and schedule the one after it.
+	for _, event := range []tea.Msg{
+		startJobMsg{recording: m.recordings[1]},
+		transcribeDoneMsg{path: m.recordings[0].Path, title: m.recordings[0].Title},
+	} {
+		step(event)
+		before := m.list.View()
+		if next = step(next()); next == nil {
+			t.Fatalf("animation stopped after %T while a job was still running", event)
+		}
+		if m.list.View() == before {
+			t.Errorf("list did not repaint after %T", event)
+		}
+	}
+}
+
+func TestStartJob_KeepsScrolledRowVisible(t *testing.T) {
+	m := listApp(t, 60)
+	for range 30 {
+		updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		m = updated.(model)
+	}
+
+	updated, _ := m.Update(startJobMsg{recording: m.recordings[30]})
+	got := updated.(model)
+	if !strings.Contains(got.View(), "│ "+got.list.spinner.View()) || !strings.Contains(got.list.table.View(), "Memo 30 ") {
+		t.Errorf("the row that just started must stay on screen:\n%s", got.View())
 	}
 }
 

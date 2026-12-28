@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -185,6 +186,47 @@ func TestListRefresh_KeepsCursor(t *testing.T) {
 	refreshed := m.withJobs(map[string]bool{"untouched.m4a": true}, nil)
 	if got := refreshed.table.Cursor(); got != 1 {
 		t.Errorf("cursor: got %d, want 1 — a job update must not move the user's selection", got)
+	}
+}
+
+func TestRunningBar_SweepsAndWraps(t *testing.T) {
+	tests := []struct {
+		frame int
+		want  string
+	}{
+		{0, "▰▰▰▱▱▱▱"},
+		{1, "▱▰▰▰▱▱▱"},
+		{5, "▰▱▱▱▱▰▰"},
+		{7, "▰▰▰▱▱▱▱"},
+	}
+	for _, tt := range tests {
+		if got := runningBar(tt.frame); got != tt.want {
+			t.Errorf("runningBar(%d): got %q, want %q", tt.frame, got, tt.want)
+		}
+	}
+}
+
+func TestListTick_AnimatesOnlyRunningRows(t *testing.T) {
+	recs := []voicememos.Recording{
+		{Path: "a.m4a", Title: "A"},
+		{Path: "b.m4a", Title: "B"},
+		{Path: "idle.m4a", Title: "Idle"},
+	}
+	m := newListModel(recs, t.TempDir(), []string{"txt"}).
+		withJobs(map[string]bool{"a.m4a": true, "b.m4a": true}, nil)
+	before := m.table.Rows()
+
+	updated, _ := m.Update(m.spinnerTick()())
+	after := updated.(listModel).table.Rows()
+
+	const statusCol, charsCol = 0, 4
+	for i := range 2 {
+		if before[i][statusCol] == after[i][statusCol] || before[i][charsCol] == after[i][charsCol] {
+			t.Errorf("running row %d did not animate: %q -> %q", i, before[i], after[i])
+		}
+	}
+	if !slices.Equal(before[2], after[2]) {
+		t.Errorf("idle row must not change: %q -> %q", before[2], after[2])
 	}
 }
 

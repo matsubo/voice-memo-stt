@@ -27,6 +27,9 @@ const (
 
 	// Width of the Chars cell, so counts line up right-aligned.
 	charsWidth = 7
+
+	// How many of the charsWidth cells of a running bar are lit.
+	runningBarLit = 3
 )
 
 // rowCells holds the parts of a row that only change when a transcription is
@@ -45,6 +48,7 @@ type listModel struct {
 	recordings []voicememos.Recording
 	cells      []rowCells
 	spinner    spinner.Model
+	frame      int             // spinner ticks so far; positions the running bar
 	running    map[string]bool // recording path -> transcription in flight
 	failed     map[string]bool // recording path -> last transcription failed
 }
@@ -90,10 +94,23 @@ func formatChars(n int, ok bool) string {
 	return b.String()
 }
 
-func newListModel(recs []voicememos.Recording, outputDir string, formats []string) listModel {
-	s := spinner.New()
-	s.Spinner = spinner.Dot
+// runningBar renders an indeterminate progress bar whose lit cells sweep to the
+// right, one per frame. The engine reports no progress, so there is no
+// percentage to show.
+func runningBar(frame int) string {
+	var b strings.Builder
+	for i := range charsWidth {
+		if (i+charsWidth-frame%charsWidth)%charsWidth < runningBarLit {
+			b.WriteRune('▰')
+		} else {
+			b.WriteRune('▱')
+		}
+	}
+	return b.String()
+}
 
+// loadCells reads each recording's transcription state from disk.
+func loadCells(recs []voicememos.Recording, outputDir string, formats []string) []rowCells {
 	cells := make([]rowCells, len(recs))
 	for i, r := range recs {
 		chars, ok := transcriptionChars(r.Path, outputDir, formats)
@@ -106,7 +123,10 @@ func newListModel(recs []voicememos.Recording, outputDir string, formats []strin
 			done:     hasTranscriptionOutput(r.Path, outputDir, formats),
 		}
 	}
+	return cells
+}
 
+func newListModel(recs []voicememos.Recording, outputDir string, formats []string) listModel {
 	t := table.New(
 		table.WithColumns([]table.Column{
 			{Title: " ", Width: 2},
@@ -120,7 +140,20 @@ func newListModel(recs []voicememos.Recording, outputDir string, formats []strin
 	)
 	t.SetStyles(table.DefaultStyles())
 
-	m := listModel{table: t, recordings: recs, cells: cells}
+	m := listModel{
+		table:      t,
+		recordings: recs,
+		cells:      loadCells(recs, outputDir, formats),
+		spinner:    spinner.New(spinner.WithSpinner(spinner.Dot)),
+	}
+	return m.refresh()
+}
+
+// reload re-reads transcription state from disk. It keeps the table and the
+// spinner: a new table would lose the scroll position, and a new spinner would
+// ignore the pending tick of the old one, freezing every running row.
+func (m listModel) reload(outputDir string, formats []string) listModel {
+	m.cells = loadCells(m.recordings, outputDir, formats)
 	return m.refresh()
 }
 
@@ -149,12 +182,16 @@ func (m listModel) status(c rowCells) string {
 func (m listModel) refresh() listModel {
 	rows := make([]table.Row, len(m.cells))
 	for i, c := range m.cells {
+		chars := c.chars
+		if m.running[c.path] {
+			chars = runningBar(m.frame)
+		}
 		rows[i] = table.Row{
 			m.status(c),
 			c.title,
 			c.date,
 			c.duration,
-			fmt.Sprintf("%*s", charsWidth, c.chars),
+			fmt.Sprintf("%*s", charsWidth, chars),
 		}
 	}
 	cursor := m.table.Cursor()
@@ -200,6 +237,10 @@ func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
+		if cmd == nil {
+			return m, nil // a tick from an earlier loop; the live one repaints
+		}
+		m.frame++
 		return m.refresh(), cmd
 
 	case tea.KeyMsg:

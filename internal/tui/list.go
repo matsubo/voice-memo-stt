@@ -7,10 +7,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/table"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/table"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/matsubo/voice-memo-stt/internal/config"
 	"github.com/matsubo/voice-memo-stt/internal/formatter"
 	"github.com/matsubo/voice-memo-stt/internal/voicememos"
@@ -127,18 +127,27 @@ func loadCells(recs []voicememos.Recording, outputDir string, formats []string) 
 }
 
 func newListModel(recs []voicememos.Recording, outputDir string, formats []string) listModel {
+	columns := []table.Column{
+		{Title: " ", Width: 2},
+		{Title: "Title", Width: 40},
+		{Title: "Date", Width: 17},
+		{Title: "Duration", Width: 10},
+		{Title: "Chars", Width: charsWidth + 2},
+	}
+	styles := table.DefaultStyles()
+	// The table does not size itself to its columns: without a width it draws no
+	// rows at all.
+	width := 0
+	for _, c := range columns {
+		width += c.Width + styles.Cell.GetHorizontalFrameSize()
+	}
 	t := table.New(
-		table.WithColumns([]table.Column{
-			{Title: " ", Width: 2},
-			{Title: "Title", Width: 40},
-			{Title: "Date", Width: 17},
-			{Title: "Duration", Width: 10},
-			{Title: "Chars", Width: charsWidth + 2},
-		}),
+		table.WithColumns(columns),
+		table.WithStyles(styles),
 		table.WithFocused(true),
+		table.WithWidth(width),
 		table.WithHeight(20),
 	)
-	t.SetStyles(table.DefaultStyles())
 
 	m := listModel{
 		table:      t,
@@ -207,8 +216,6 @@ func (m listModel) runningCount() int {
 // spinnerTick starts the animation loop for the running-job indicator.
 func (m listModel) spinnerTick() tea.Cmd { return m.spinner.Tick }
 
-func (m listModel) Init() tea.Cmd { return nil }
-
 func (m listModel) selected() (voicememos.Recording, bool) {
 	idx := m.table.Cursor()
 	if idx < 0 || idx >= len(m.recordings) {
@@ -227,7 +234,7 @@ func (m listModel) selectedDone() bool {
 	return m.cells[idx].done
 }
 
-func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m listModel) Update(msg tea.Msg) (listModel, tea.Cmd) {
 	switch msg := msg.(type) {
 	case spinner.TickMsg:
 		// Let the animation loop die once the last job finishes; it is restarted
@@ -243,7 +250,7 @@ func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.frame++
 		return m.refresh(), cmd
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "enter":
 			if rec, ok := m.selected(); ok {

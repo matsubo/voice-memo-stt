@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/matsubo/voice-memo-stt/internal/config"
 )
 
@@ -75,8 +75,8 @@ func TestPreviewUpdate_CopyFlashesAndSetsNotice(t *testing.T) {
 	}
 	m := newTestPreview(t, "hello", []string{"txt"}, 80, 24)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}})
-	got := updated.(previewModel)
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	got := updated
 
 	if !got.flashing {
 		t.Error("copy should start a screen flash")
@@ -112,7 +112,7 @@ func TestPreviewUpdate_FlashOffClearsFlash(t *testing.T) {
 	m.flashing = true
 
 	updated, _ := m.Update(flashOffMsg{})
-	if updated.(previewModel).flashing {
+	if updated.flashing {
 		t.Error("flashOffMsg should end the flash")
 	}
 }
@@ -122,7 +122,7 @@ func TestPreviewUpdate_CopyStatusExpires(t *testing.T) {
 	m.notice = "copied!"
 
 	updated, _ := m.Update(noticeExpiredMsg{})
-	if got := updated.(previewModel).notice; got != "" {
+	if got := updated.notice; got != "" {
 		t.Errorf("noticeExpiredMsg should clear the status, got %q", got)
 	}
 }
@@ -131,7 +131,7 @@ func TestPreviewUpdate_WindowSizeResizesViewport(t *testing.T) {
 	m := newTestPreview(t, strings.Repeat("line\n", 200), []string{"txt"}, 80, 24)
 
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
-	got := updated.(previewModel)
+	got := updated
 
 	if lines := strings.Split(got.View(), "\n"); len(lines) > 40 {
 		t.Errorf("view is %d lines after resize, want <= 40", len(lines))
@@ -141,8 +141,8 @@ func TestPreviewUpdate_WindowSizeResizesViewport(t *testing.T) {
 func TestPreviewUpdate_NoFormatsDoesNotPanic(t *testing.T) {
 	m := newTestPreview(t, "hello", nil, 80, 24)
 	// left/right used to divide by zero when no formats were configured.
-	m.Update(tea.KeyMsg{Type: tea.KeyRight})
-	m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
 }
 
 func TestEditorCommand_PassesFlagsThenPath(t *testing.T) {
@@ -187,8 +187,8 @@ func TestPreviewUpdate_EditWithoutTranscriptionShowsNotice(t *testing.T) {
 	m := previewModel{stem: "rec", outputDir: t.TempDir(), formats: []string{"txt"}, editor: []string{"nvim"}}
 	m.setSize(80, 24)
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
-	got := updated.(previewModel)
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
+	got := updated
 
 	if got.notice == "" {
 		t.Error("pressing e with nothing to edit should explain why, not open an empty buffer")
@@ -205,11 +205,11 @@ func TestPreviewUpdate_EditOpensEditor(t *testing.T) {
 	m := previewModel{stem: "rec", outputDir: dir, formats: []string{"txt"}, editor: []string{"nvim"}}
 	m.setSize(80, 24)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd == nil {
 		t.Fatal("pressing e should hand the terminal to the editor")
 	}
-	if got := updated.(previewModel).notice; got != "" {
+	if got := updated.notice; got != "" {
 		t.Errorf("no notice expected when the editor actually opens, got %q", got)
 	}
 }

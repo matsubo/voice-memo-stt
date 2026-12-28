@@ -144,12 +144,11 @@ func withJob(set map[string]bool, key string, member bool) map[string]bool {
 	return next
 }
 
-// rebuildList re-reads transcription output from disk (marks, char counts) while
-// preserving the cursor and current job state.
+// rebuildList re-reads transcription output from disk (marks, char counts) and
+// applies the current job state, leaving the cursor, scroll position and running
+// animation as they are.
 func (m model) rebuildList() model {
-	cursor := m.list.table.Cursor()
-	m.list = newListModel(m.recordings, m.cfg.OutputDir, m.cfg.OutputFormats).withJobs(m.running, m.failed)
-	m.list.table.SetCursor(cursor)
+	m.list = m.list.reload(m.cfg.OutputDir, m.cfg.OutputFormats).withJobs(m.running, m.failed)
 	return m
 }
 

@@ -18,22 +18,23 @@ Transcribe macOS Voice Memos recordings via ElevenLabs Scribe. Single Go binary 
 ┌───┬──────────────────────────────────────────┬───────────────────┬──────────┬─────────┐
 │   │ Title                                    │ Date              │ Duration │   Chars │
 ├───┼──────────────────────────────────────────┼───────────────────┼──────────┼─────────┤
-│ ⠹ │ AI Moderator Meeting                     │ 2026-04-15 11:33  │ 1h06m    │       - │
-│ ⠹ │ Lunch notes                              │ 2026-04-14 12:00  │ 15m23s   │       - │
+│ ⣾ │ AI Moderator Meeting                     │ 2026-04-15 11:33  │ 1h06m    │ ▱▰▰▰▱▱▱ │
+│ ⣾ │ Lunch notes                              │ 2026-04-14 12:00  │ 15m23s   │ ▱▰▰▰▱▱▱ │
 │ ✓ │ Product review Q2                        │ 2026-04-10 15:30  │ 45m12s   │  38,204 │
 │   │ Quick idea                               │ 2026-04-08 09:05  │ 0m45s    │       - │
 │ ✓ │ Team standup                             │ 2026-04-05 10:00  │ 30m34s   │  12,730 │
 └───┴──────────────────────────────────────────┴───────────────────┴──────────┴─────────┘
 
-⠹ 2 transcription jobs running
+⣾ 2 transcription jobs running
 ✓ done • ✗ failed • ↑/↓ navigate • enter transcribe • p preview • s settings • q quit (confirm)
 ```
 
 Transcription jobs run in the background: press `enter`, confirm the cost, and you are
 returned to the list while the job runs. You can keep browsing, open a preview, or
 queue more recordings. The leftmost column tracks each recording's state — blank
-(not transcribed), `⠹` (transcribing), `✓` (done), `✗` (failed) — and the footer
-counts the jobs still in flight.
+(not transcribed), `⣾` (transcribing), `✓` (done), `✗` (failed) — and the footer
+counts the jobs still in flight. Every row being transcribed is animated: the
+`⣾` spins, and a bar sweeps through its `Chars` cell until the job ends.
 
 `Chars` is the length of the transcript: the rune count of the `txt` output (or
 of the first configured format when `txt` is not among them).
@@ -226,7 +227,7 @@ The leftmost column of the list is a status column:
 | Mark | Meaning                                                           |
 |------|-------------------------------------------------------------------|
 | (blank) | Pending — no output file in your configured `output_dir` |
-| `⠹`  | Transcribing in the background                                    |
+| `⣾`  | Transcribing in the background (animated, with a moving bar under `Chars`) |
 | `✓`  | Transcribed — at least one output file exists                     |
 | `✗`  | The last transcription job failed (the error is shown above the list) |
 

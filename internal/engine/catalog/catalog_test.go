@@ -36,7 +36,7 @@ func TestBuild_EmptyModelIsDefault(t *testing.T) {
 	}
 }
 
-// scribe_v1 was removed by ElevenLabs; a config still naming it must fail with
+// scribe_v1 is retired by ElevenLabs; a config still naming it must fail with
 // the Models that do exist, not when the API rejects the upload.
 func TestBuild_UnknownModelListsAvailable(t *testing.T) {
 	_, err := catalog.Build(cfgWith("scribe_v1", "k"))

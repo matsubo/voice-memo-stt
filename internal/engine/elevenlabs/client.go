@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/matsubo/voice-memo-stt/internal/engine"
 )
@@ -23,8 +24,8 @@ const Name = "elevenlabs"
 // makes the first one the default. Realtime Models (scribe_v3_live,
 // scribe_v2_realtime) are left out because vmt uploads whole files. Prices are
 // the self-serve batch list prices since 2026-11-17
-// (https://elevenlabs.io/docs/changelog/2026/11/17); scribe_v1 was removed on
-// 2026-07-09.
+// (https://elevenlabs.io/docs/changelog/2026/11/17). scribe_v1 is retired: since
+// 2026-11-30 the API transcribes requests that name it with scribe_v3.
 var Models = []engine.Model{
 	{ID: "scribe_v3", PricePerHour: 0.20},
 	{ID: "scribe_v2", PricePerHour: 0.20},
@@ -67,7 +68,12 @@ func (c *Client) Name() string { return Name }
 // Model returns the Model this client transcribes with.
 func (c *Client) Model() engine.Model { return c.model }
 
+// typeSpacing marks an apiWord that is the whitespace between two words. Languages
+// written without spaces, such as Japanese, get none.
+const typeSpacing = "spacing"
+
 type apiWord struct {
+	Type      string  `json:"type"` // word, spacing or audio_event
 	SpeakerID string  `json:"speaker_id"`
 	Text      string  `json:"text"`
 	Start     float64 `json:"start"`
@@ -132,33 +138,34 @@ func (c *Client) Transcribe(ctx context.Context, audioPath string, opts engine.T
 // parseWords groups consecutive words into segments. When diarize is true, a new
 // segment starts whenever the speaker changes. When diarize is false, all words
 // are merged into a single segment with no Speaker set.
+//
+// Texts are joined as they are: the API sends the whitespace as spacing entries.
 func parseWords(words []apiWord, diarize bool) *engine.TranscribeResult {
 	var segments []engine.Segment
-	var cur *engine.Segment
+	var text strings.Builder // of the last segment
+	endSegment := func() {
+		if n := len(segments); n > 0 {
+			segments[n-1].Text = strings.TrimSpace(text.String())
+		}
+		text.Reset()
+	}
 
 	for _, w := range words {
-		sameSpeaker := cur != nil && (!diarize || speakerOf(cur) == w.SpeakerID)
-		if sameSpeaker {
-			cur.Text += " " + w.Text
-		} else {
-			seg := engine.Segment{Time: formatTime(w.Start), Text: w.Text}
+		newSegment := len(segments) == 0 || (diarize && *segments[len(segments)-1].Speaker != w.SpeakerID)
+		// Spacing never opens a segment: between two speakers it is trimmed.
+		if newSegment && w.Type != typeSpacing {
+			endSegment()
+			seg := engine.Segment{Time: formatTime(w.Start)}
 			if diarize {
-				s := w.SpeakerID
-				seg.Speaker = &s
+				speaker := w.SpeakerID // not &w.SpeakerID, which would heap-allocate every word
+				seg.Speaker = &speaker
 			}
 			segments = append(segments, seg)
-			// Reassign after append: the slice may have been reallocated.
-			cur = &segments[len(segments)-1]
 		}
+		text.WriteString(w.Text)
 	}
+	endSegment()
 	return &engine.TranscribeResult{Segments: segments}
-}
-
-func speakerOf(s *engine.Segment) string {
-	if s.Speaker == nil {
-		return ""
-	}
-	return *s.Speaker
 }
 
 // formatTime converts a float64 seconds value to "MM:SS" format.

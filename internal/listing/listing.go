@@ -21,7 +21,7 @@ type Item struct {
 	ID                int64     `json:"id"`
 	Title             string    `json:"title"`
 	Path              string    `json:"path"`       // ZPATH, the identifier other vmt commands take
-	AudioPath         string    `json:"audio_path"` // absolute path to the .m4a
+	AudioPath         string    `json:"audio_path"` // absolute path to the audio file
 	Duration          float64   `json:"duration"`   // seconds
 	DurationFormatted string    `json:"duration_formatted"`
 	Date              time.Time `json:"date"`

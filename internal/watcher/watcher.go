@@ -5,19 +5,20 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/matsubo/voice-memo-stt/internal/voicememos"
 )
 
 const debounceDelay = 2 * time.Second
 
-// TranscribeFunc is the callback invoked for each new .m4a file detected.
+// TranscribeFunc is the callback invoked for each new recording detected.
 type TranscribeFunc func(ctx context.Context, audioPath string) error
 
-// Watch monitors dir for new .m4a files and calls fn for each, with a 2s debounce.
+// Watch monitors dir for new recordings (.m4a or .qta) and calls fn for each, with a 2s debounce.
 // It blocks until ctx is cancelled or a fatal watcher error occurs.
 func Watch(ctx context.Context, dir string, fn TranscribeFunc) error {
 	w, err := fsnotify.NewWatcher()
@@ -49,7 +50,7 @@ func Watch(ctx context.Context, dir string, fn TranscribeFunc) error {
 			if event.Op&(fsnotify.Create|fsnotify.Write) == 0 {
 				continue
 			}
-			if !strings.HasSuffix(event.Name, ".m4a") {
+			if !voicememos.IsAudioFile(event.Name) {
 				continue
 			}
 			path := event.Name

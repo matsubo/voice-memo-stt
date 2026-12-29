@@ -8,7 +8,7 @@ import (
 )
 
 // Load returns recordings using the Voice Memos SQLite DB when available,
-// or falls back to scanning the audio directory for .m4a files when the
+// or falls back to scanning the audio directory for recordings when the
 // DB is missing (common on fresh installs or when the DB is being rebuilt
 // by the Voice Memos app).
 func Load(ctx context.Context) ([]Recording, error) {

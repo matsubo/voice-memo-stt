@@ -49,7 +49,7 @@ var transcribeCmd = &cobra.Command{
 
 func normalizePath(filename string) string {
 	base := filepath.Base(filename)
-	if !strings.HasSuffix(base, ".m4a") {
+	if !voicememos.IsAudioFile(base) {
 		base += ".m4a"
 	}
 	return base

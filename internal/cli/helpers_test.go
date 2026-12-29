@@ -36,6 +36,8 @@ func TestNormalizePath(t *testing.T) {
 		{"foo", "foo.m4a"},
 		{"/path/to/foo.m4a", "foo.m4a"},
 		{"/path/to/foo", "foo.m4a"},
+		{"foo.qta", "foo.qta"},
+		{"/path/to/foo.qta", "foo.qta"},
 	}
 	for _, tt := range tests {
 		if got := normalizePath(tt.in); got != tt.want {

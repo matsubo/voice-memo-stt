@@ -35,7 +35,7 @@ func parseFilename(name string) (string, time.Time, bool) {
 	return title, t, true
 }
 
-// ScanAudioDir lists .m4a files in dir and returns Recording entries derived
+// ScanAudioDir lists the audio files in dir and returns Recording entries derived
 // from filenames only (no duration data). Used as fallback when the Voice
 // Memos SQLite database is missing.
 func ScanAudioDir(ctx context.Context, dir string) ([]Recording, error) {
@@ -48,7 +48,7 @@ func ScanAudioDir(ctx context.Context, dir string) ([]Recording, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".m4a") {
+		if e.IsDir() || !IsAudioFile(e.Name()) {
 			continue
 		}
 		title, date, ok := parseFilename(e.Name())

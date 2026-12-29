@@ -12,7 +12,17 @@ import (
 	"github.com/matsubo/voice-memo-stt/internal/watcher"
 )
 
-func TestWatch_DetectsNewM4A(t *testing.T) {
+func TestWatch_DetectsNewRecording(t *testing.T) {
+	for _, name := range []string{"test.m4a", "test.qta"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			testDetectsNewRecording(t, name)
+		})
+	}
+}
+
+func testDetectsNewRecording(t *testing.T, name string) {
+	t.Helper()
 	dir := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
@@ -22,7 +32,7 @@ func TestWatch_DetectsNewM4A(t *testing.T) {
 
 	go func() {
 		_ = watcher.Watch(ctx, dir, func(_ context.Context, path string) error {
-			if filepath.Ext(path) == ".m4a" {
+			if filepath.Base(path) == name {
 				if called.Add(1) == 1 {
 					close(done)
 				}
@@ -32,7 +42,7 @@ func TestWatch_DetectsNewM4A(t *testing.T) {
 	}()
 
 	time.Sleep(100 * time.Millisecond) // let watcher start
-	f, err := os.Create(filepath.Join(dir, "test.m4a"))
+	f, err := os.Create(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
 	}

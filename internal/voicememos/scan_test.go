@@ -41,10 +41,10 @@ func TestParseFilename(t *testing.T) {
 
 func TestScanAudioDir(t *testing.T) {
 	dir := t.TempDir()
-	// Create 3 m4a files + 1 non-m4a
+	// Create 3 recordings (.m4a and .qta) + 1 other file
 	for _, name := range []string{
 		"20250715 102648-17E72737.m4a",
-		"20250712 001342-CC237CA4.m4a",
+		"20250712 001342-CC237CA4.qta",
 		"20191126 124120-A5868508.m4a",
 		"notes.txt",
 	} {

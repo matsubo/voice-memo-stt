@@ -81,11 +81,12 @@ func checkReadable(path string) error {
 }
 
 // List returns all recordings ordered by date descending (most recent first).
+// Rows without a ZPATH have no audio file to transcribe, so they are skipped.
 func List(ctx context.Context, db *sql.DB) ([]Recording, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT Z_PK, COALESCE(ZENCRYPTEDTITLE, ''), ZPATH, ZDURATION, ZDATE
 		FROM ZCLOUDRECORDING
-		WHERE ZEVICTIONDATE IS NULL
+		WHERE ZEVICTIONDATE IS NULL AND ZPATH IS NOT NULL
 		ORDER BY ZDATE DESC
 	`)
 	if err != nil {

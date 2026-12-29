@@ -25,7 +25,7 @@ func setupTestDB(t *testing.T) *sql.DB {
 		CREATE TABLE ZCLOUDRECORDING (
 			Z_PK INTEGER PRIMARY KEY,
 			ZENCRYPTEDTITLE TEXT,
-			ZPATH TEXT NOT NULL,
+			ZPATH TEXT,
 			ZDURATION REAL NOT NULL,
 			ZDATE REAL NOT NULL,
 			ZEVICTIONDATE REAL
@@ -36,11 +36,13 @@ func setupTestDB(t *testing.T) *sql.DB {
 	}
 	// ZDATE=0 → Unix 0 + 978307200 = 2001-01-01 00:00:00 UTC
 	// Row 3 is marked as evicted (deleted) — must NOT appear in List output.
+	// Row 4 has no audio file (NULL ZPATH) — must NOT appear in List output.
 	_, err = db.Exec(`
 		INSERT INTO ZCLOUDRECORDING (Z_PK, ZENCRYPTEDTITLE, ZPATH, ZDURATION, ZDATE, ZEVICTIONDATE)
 		VALUES (1, 'Meeting Notes', '20260415_113326.m4a', 3600.0, 0.0,  NULL),
 		       (2, NULL,            '20260416_090000.m4a', 120.5,  10.0, NULL),
-		       (3, 'Deleted memo',  '20260401_080000.m4a', 45.0,   20.0, 100.0)
+		       (3, 'Deleted memo',  '20260401_080000.m4a', 45.0,   20.0, 100.0),
+		       (4, 'No audio file', NULL,                  60.0,   30.0, NULL)
 	`)
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +114,26 @@ func TestList_ExcludesEvicted(t *testing.T) {
 	for _, r := range recs {
 		if r.Path == "20260401_080000.m4a" {
 			t.Errorf("evicted recording %q should not appear in List", r.Path)
+		}
+	}
+}
+
+// TestList_SkipsRecordingsWithoutPath covers rows Voice Memos keeps with a NULL
+// ZPATH. One such row must not stop the other recordings from being listed.
+func TestList_SkipsRecordingsWithoutPath(t *testing.T) {
+	db := setupTestDB(t)
+	defer db.Close()
+
+	recs, err := voicememos.List(context.Background(), db)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(recs) != 2 {
+		t.Fatalf("want 2 recordings with a path, got %d", len(recs))
+	}
+	for _, r := range recs {
+		if r.ID == 4 {
+			t.Error("recording without a path should not appear in List")
 		}
 	}
 }
